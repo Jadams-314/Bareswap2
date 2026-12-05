@@ -25,8 +25,8 @@ public class MessageApplication {
             if (users.count() == 0) {
                 AppUser joe = users.save(new AppUser("Joe"));
                 AppUser ana = users.save(new AppUser("Ana"));
-                listings.save(new Listing("Vintage Camera", new BigDecimal("120.00"), ana));
-                listings.save(new Listing("Mountain Bike", new BigDecimal("200.00"), joe));
+                listings.save(new Listing("Laptop", new BigDecimal("120.00"), ana));
+                listings.save(new Listing("Biology Book", new BigDecimal("200.00"), joe));
             }
         };
     }
