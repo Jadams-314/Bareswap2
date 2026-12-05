@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>BareSwap Vault</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: 30px auto; padding: 0 15px; }
+    .card { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin: 10px 0;
+            display: flex; justify-content: space-between; align-items: center; }
+    .box { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin: 10px 0; }
+    #balance { font-size: 1.4em; font-weight: bold; }
+    #message { padding: 8px; margin: 10px 0; border-radius: 6px; display: none; }
+    .ok { background: #d4f5d4; } .err { background: #ffd6d6; }
+    input { width: 50px; }
+  </style>
+</head>
+<body>
+  <h1>BareSwap Vault</h1>
+  <p>Wallet balance: <span id="balance">...</span></p>
+
+  <div class="box">
+    <b>Add funds</b> <small>(DEMO: card details are not used. Do not enter a real card.)</small><br><br>
+    Amount: $<input type="number" id="depositAmt" value="50" min="5" max="1000" style="width:80px"><br><br>
+    <input id="cardNum" placeholder="Card number" style="width:180px">
+    <input id="cardExp" placeholder="MM/YY" style="width:60px">
+    <input id="cardCvc" placeholder="CVC" style="width:50px"><br><br>
+    <button onclick="demoDeposit()">Add funds (demo)</button>
+  </div>
+
+  <div id="message"></div>
+
+  <h2>Items</h2>
+  <div id="items"></div>
+
+  <h2>Purchase history</h2>
+  <ul id="history"></ul>
+
+<script>
+  const ACCOUNT_ID = 1;   // temporary: later this comes from your store's login
+
+  function show(text, ok) {
+    const m = document.getElementById("message");
+    m.textContent = text;
+    m.className = ok ? "ok" : "err";
+    m.style.display = "block";
+  }
+
+  async function loadBalance() {
+    const a = await (await fetch("/api/accounts/" + ACCOUNT_ID)).json();
+    document.getElementById("balance").textContent = "$" + Number(a.balance).toFixed(2);
+  }
+
+  async function loadItems() {
+    const list = await (await fetch("/api/items")).json();
+    document.getElementById("items").innerHTML = list.map(i => `
+      <div class="card">
+        <div><b>${i.name}</b><br>$${Number(i.price).toFixed(2)} &middot; ${i.quantity} in stock</div>
+        <div>
+          Qty <input type="number" id="qty-${i.id}" value="1" min="1">
+          <button onclick="buy(${i.id})" ${i.quantity === 0 ? "disabled" : ""}>
+            ${i.quantity === 0 ? "Sold out" : "Buy"}
+          </button>
+        </div>
+      </div>`).join("");
+  }
+
+  async function loadHistory() {
+    const list = await (await fetch("/api/accounts/" + ACCOUNT_ID + "/purchases")).json();
+    document.getElementById("history").innerHTML = list.length === 0
+      ? "<li>No purchases yet</li>"
+      : list.map(p => `<li>${new Date(p.purchasedAt).toLocaleString()}:
+          ${p.quantity} &times; ${p.item.name} &mdash; $${Number(p.totalAmount).toFixed(2)}</li>`).join("");
+  }
+
+  async function buy(itemId) {
+    const quantity = parseInt(document.getElementById("qty-" + itemId).value);
+    const res = await fetch("/api/purchases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId: ACCOUNT_ID, itemId, quantity })
+    });
+    const data = await res.json();
+    if (!res.ok) show(data.error, false);
+    else show("Purchase complete!", true);
+    refresh();
+  }
+
+  // DEMO: sends ONLY the amount. The card boxes are never read.
+  async function demoDeposit() {
+    const amount = document.getElementById("depositAmt").value;
+    const res = await fetch("/api/deposits/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId: ACCOUNT_ID, amount: amount })
+    });
+    const data = await res.json();
+    if (!res.ok) show(data.error, false);
+    else show("Funds added (demo)!", true);
+    refresh();
+  }
+
+  function refresh() { loadBalance(); loadItems(); loadHistory(); }
+  refresh();
+</script>
+</body>
+</html>
