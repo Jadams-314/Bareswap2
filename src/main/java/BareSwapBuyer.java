@@ -1,8 +1,31 @@
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.Image;
 import java.io.File;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.regex.Pattern;
+
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.RowFilter;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 
 //Constructor overload assign currentUser and defaults to Guest
 public class BareSwapBuyer {
@@ -47,12 +70,56 @@ public class BareSwapBuyer {
         frame.setLocationRelativeTo(null);
         
 
-
     
         itemTable = new JTable(tableModel);
         itemTable.setRowHeight(65); 
         JScrollPane scrollPane = new JScrollPane(itemTable);
         frame.add(scrollPane, BorderLayout.CENTER);
+       TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
+        itemTable.setRowSorter(sorter);
+
+        // One text field shared by both buttons
+        JTextField searchField = new JTextField(20);
+        JButton searchButton = new JButton("Search");
+        JButton voiceButton = new JButton("Voice Search");
+
+        JPanel searchPanel = new JPanel();
+        searchPanel.add(new JLabel("Item name:"));
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+        searchPanel.add(voiceButton);
+        frame.add(searchPanel, BorderLayout.NORTH);
+
+        // Search filters the table by item name
+        searchButton.addActionListener(e -> {
+        String text = searchField.getText().trim();
+        if (text.isEmpty()) {
+            sorter.setRowFilter(null);
+            } else {
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(text), 2));
+    }
+});
+
+// Pressing Enter in the text field also runs Search
+searchField.addActionListener(e -> searchButton.doClick());
+
+// Voice Search puts spoken words into that same text field on Windows
+voiceButton.addActionListener(e -> {
+    searchField.requestFocusInWindow();
+    searchField.selectAll();
+
+    try {
+        java.awt.Robot keyboard = new java.awt.Robot();
+        keyboard.keyPress(java.awt.event.KeyEvent.VK_WINDOWS);
+        keyboard.keyPress(java.awt.event.KeyEvent.VK_H);
+        keyboard.keyRelease(java.awt.event.KeyEvent.VK_H);
+        keyboard.keyRelease(java.awt.event.KeyEvent.VK_WINDOWS);
+    } catch (java.awt.AWTException ex) {
+        JOptionPane.showMessageDialog(frame,
+                "Click the item name box and press Windows + H to speak.");
+    }
+});
+        
 
        
         JPanel sidebarPanel = new JPanel(new GridLayout(2, 1, 10, 15));
@@ -88,7 +155,7 @@ public class BareSwapBuyer {
             JOptionPane.showMessageDialog(null, "Database Connection Error: " + e.getMessage());
         }
     }
-    clears the table and updates store after db changes
+    //clears the table and updates store after db changes
     private void refreshMarketData() {
         tableModel.setRowCount(0); 
         
@@ -132,8 +199,9 @@ public class BareSwapBuyer {
         }
 
         
-        int itemId = (int) tableModel.getValueAt(selectedRow, 0);
-        String itemName = (String) tableModel.getValueAt(selectedRow, 2);
+        int modelRow = itemTable.convertRowIndexToModel(selectedRow);
+        int itemId = (int) tableModel.getValueAt(modelRow, 0);  
+        String itemName = (String) tableModel.getValueAt(modelRow, 2);
 
         int confirm = JOptionPane.showConfirmDialog(frame, 
                 "Are you sure you want to buy \"" + itemName + "\"?\nThis will remove it from the store inventory.", 

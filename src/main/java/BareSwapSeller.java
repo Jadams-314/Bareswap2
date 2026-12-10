@@ -1,9 +1,32 @@
-import javax.swing.*;
+import java.awt.BorderLayout;
+import java.awt.GridLayout;
+import java.awt.Image;
+import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.regex.Pattern;
+
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.RowFilter;
+import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
-import java.io.File;
-import java.sql.*;
+import javax.swing.table.TableRowSorter;
 
 public class BareSwapSeller {
     private static final String DB_URL = "jdbc:sqlite:shop.db";
@@ -58,6 +81,30 @@ public void createAndShowGUI() {
         itemTable.setRowHeight(60); 
         JScrollPane scrollPane = new JScrollPane(itemTable);
         frame.add(scrollPane, BorderLayout.CENTER);
+
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
+        itemTable.setRowSorter(sorter);
+
+        JTextField searchField = new JTextField(20);
+        JButton searchButton = new JButton("Search");
+
+        JPanel searchPanel = new JPanel();
+        searchPanel.add(new JLabel("Item name:"));
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+        frame.add(searchPanel, BorderLayout.NORTH);
+
+        searchButton.addActionListener(e -> {
+        String text = searchField.getText().trim();
+
+        if (text.isEmpty()) {
+            sorter.setRowFilter(null);
+        } else {
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(text), 2));
+        }
+    });
+
+        searchField.addActionListener(e -> searchButton.doClick());
 
         JPanel controlPanel = new JPanel(new GridLayout(4, 1, 10, 10));
         controlPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -230,7 +277,8 @@ public void createAndShowGUI() {
             JOptionPane.showMessageDialog(frame, "Please select an item from the table first.");
             return -1;
         }
-        return (int) tableModel.getValueAt(selectedRow, 0);
+        int modelRow = itemTable.convertRowIndexToModel(selectedRow);
+        return (int) tableModel.getValueAt(modelRow, 0);
     }
 
     private boolean verifyOwnership(int id) {
@@ -257,11 +305,10 @@ public void createAndShowGUI() {
         return;
     }
 
-    int selectedRow = itemTable.getSelectedRow();
-    JTextField nameF = new JTextField(tableModel.getValueAt(selectedRow, 2).toString());
-    JTextField descF = new JTextField(tableModel.getValueAt(selectedRow, 3).toString());
-    JTextField priceF = new JTextField(tableModel.getValueAt(selectedRow, 4).toString());
-
+    int modelRow = itemTable.convertRowIndexToModel(itemTable.getSelectedRow());
+    JTextField nameF = new JTextField(tableModel.getValueAt(modelRow, 2).toString());
+    JTextField descF = new JTextField(tableModel.getValueAt(modelRow, 3).toString());
+    JTextField priceF = new JTextField(tableModel.getValueAt(modelRow, 4).toString());
     JPanel panel = new JPanel(new GridLayout(3, 2, 5, 5));
     panel.add(new JLabel("Item Name:"));
     panel.add(nameF);
